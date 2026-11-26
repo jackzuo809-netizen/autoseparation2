@@ -4,6 +4,7 @@ mod flat;
 mod gpu;
 mod imgops;
 mod input;
+mod licensing;
 mod model;
 mod palette;
 mod psd;
@@ -135,6 +136,7 @@ fn mean_delta_e(a: &[[u8; 3]], b: &[[u8; 3]]) -> f64 {
 
 fn main() -> Result<()> {
     let args = Args::parse();
+    licensing::require()?;
     let t0 = Instant::now();
 
     let img = input::load(&args.input, args.cmyk_profile.as_deref())?;

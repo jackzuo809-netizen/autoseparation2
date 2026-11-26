@@ -54,6 +54,23 @@ autoseparation 原图.tif -n 11 -o 输出文件夹
 没有内嵌 ICC 的 CMYK 图默认按 Japan Color 2001 Coated 转换。Windows 装了 Photoshop 会自动找到;
 Linux 上请从装有 Photoshop 的电脑拷一份 `JapanColor2001Coated.icc`,用 `--cmyk-profile` 指定。
 
+## Docker / 授权版
+
+```bash
+docker build -t autoseparation .                                         # 自用版
+docker build --build-arg LICENSE_PUBLIC_KEY=<公钥> -t autoseparation:licensed .  # 交给别人部署
+```
+
+授权版每次运行会检查授权,需要联网找授权服务器换通行证(搭建和发授权见 `license-server` 项目)。镜像里只带 `autoseparation`,不带 `compare`。
+
+```bash
+docker run --rm -v "$PWD:/work" -v autosep-data:/app/data \
+  -e LICENSE_SERVER=https://license.example.com -e LICENSE_KEY=<授权码> \
+  autoseparation:licensed 原图.tif -n 11 -o out
+```
+
+`/app/data` 必须挂持久卷:里面存着授权状态,不挂的话每次运行都要重新激活,很快就会占满机器名额。
+
 ## 对比工具
 
 ```bash

@@ -1,0 +1,9 @@
+target
+out
+.git
+*.tif
+*.tiff
+*.psd
+*.rar
+*.png
+*.jpg

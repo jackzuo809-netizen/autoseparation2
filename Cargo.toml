@@ -15,3 +15,15 @@ tiff = "0.11"
 visioncortex = "0.9.3"
 vtracer = "=1.0.0-alpha.4"
 wgpu = "30.0.2"
+license-client = { path = "vendor/license-client", optional = true }
+
+[features]
+# 给别人部署的版本:编译时设 LICENSE_PUBLIC_KEY,运行时要联网授权
+license = ["dep:license-client"]
+
+# 发布用:去掉符号、整体优化,增加逆向难度
+[profile.dist]
+inherits = "release"
+strip = true
+lto = "thin"
+codegen-units = 1
