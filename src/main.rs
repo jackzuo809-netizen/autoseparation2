@@ -10,6 +10,7 @@ mod psd;
 mod mix;
 mod tiffout;
 mod tone;
+mod vector;
 
 use std::path::PathBuf;
 use std::time::Instant;
@@ -100,6 +101,21 @@ struct Args {
     /// CMYK 原图无内嵌 ICC 时使用的配置文件
     #[arg(long)]
     cmyk_profile: Option<PathBuf>,
+    /// 同时输出矢量 SVG(每版一个图层组,适合平涂图)
+    #[arg(long)]
+    vector: bool,
+    /// 矢量:曲线平滑程度(分段长度,像素),越大越平滑、节点越少
+    #[arg(long, default_value_t = 4.0)]
+    vector_smooth: f64,
+    /// 矢量:曲线合并容差(像素),越大节点越少,0 = 不合并
+    #[arg(long, default_value_t = 1.0)]
+    vector_simplify: f64,
+    /// 矢量:边缘平滑半径(毫米),去毛刺、布纹噪点
+    #[arg(long, default_value_t = 0.1)]
+    vector_edge_mm: f32,
+    /// 矢量:小于此边长(毫米)的碎点不画
+    #[arg(long, default_value_t = 0.3)]
+    vector_min_mm: f32,
     /// 输出目录
     #[arg(short, long, default_value = "out")]
     out: PathBuf,
@@ -256,6 +272,17 @@ fn main() -> Result<()> {
     plates.par_iter().zip(files.par_iter()).try_for_each(|((_, color, plane), file)| {
         tiffout::write_indexed_plate(&args.out.join(file), w, h, dpi, *color, plane)
     })?;
+
+    if args.vector {
+        let t = Instant::now();
+        let vp: Vec<vector::VecPlate> = plates.iter().enumerate()
+            .map(|(i, (label, color, plane))| vector::VecPlate { name: format!("{}-{} {label}", stem, tiffout::plate_suffix(i)), color: *color, plane })
+            .collect();
+        let side = mm_to_px(args.vector_min_mm, dpi).max(2);
+        let opts = vector::VecOpts { min_area: side * side, corner_deg: 60.0, segment: args.vector_smooth, simplify: args.vector_simplify, smooth: mm_to_px(args.vector_edge_mm, dpi) };
+        let nodes = vector::write_svg(&args.out.join(format!("{stem}_矢量.svg")), w, h, dpi, to_u8(garment), &vp, &opts)?;
+        println!("矢量:{nodes} 个节点({:.1}s)", t.elapsed().as_secs_f32());
+    }
 
     let mut json = format!(
         "{{\n  \"mode\": \"{}\",\n  \"garment\": \"{}\",\n  \"underbase\": {},\n  \"dpi\": {dpi},\n  \"mean_delta_e\": {mean_de:.2},\n  \"plates\": [\n",
